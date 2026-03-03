@@ -1,0 +1,122 @@
+{
+  "projectType": "api-service",
+  "projectName": "DispatchAI",
+  "projectDescription": "Real-time emergency call triage system powered by AI for prioritizing dispatcher responses",
+  "theme": "aspen",
+  "primaryColor": "#EF4444",
+  "lightColor": "#FCA5A5",
+  "darkColor": "#DC2626",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/pipeline",
+              "concepts/call-packet",
+              "concepts/ranking"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/setup",
+              "guides/configuration",
+              "guides/telephony",
+              "guides/agents"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/overview",
+              "api/health",
+              "api/webhooks",
+              "api/queue",
+              "api/calls",
+              "api/websocket"
+            ]
+          },
+          {
+            "group": "Schemas",
+            "pages": [
+              "api/schemas/call-packet",
+              "api/schemas/queue",
+              "api/schemas/telephony"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Agents",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "agents/overview",
+              "agents/pipeline"
+            ]
+          },
+          {
+            "group": "Analysis Agents",
+            "pages": [
+              "agents/audio-track",
+              "agents/nlp-track",
+              "agents/emotion",
+              "agents/service-classify",
+              "agents/summary"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Deployment",
+        "groups": [
+          {
+            "group": "Operations",
+            "pages": [
+              "deployment/environment",
+              "deployment/runbook",
+              "deployment/observability"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Real-time audio streaming from Telnyx telephony",
+    "Parallel NLP and audio analysis pipeline",
+    "AI-powered emotion classification and distress scoring",
+    "Service classification (EMS/FIRE/POLICE/OTHER)",
+    "Priority ranking and queue management",
+    "WebSocket streaming for live audio frames",
+    "REST API for queue and call management",
+    "CallPacket data structure for comprehensive call analysis"
+  ],
+  "publicApiSurface": [
+    "POST /api/v1/call/incoming - Telnyx webhook endpoint",
+    "GET /api/v1/queue - Get ranked triage queue",
+    "GET /api/v1/live_queue - Get active streaming calls",
+    "GET /api/v1/calls - List recent calls",
+    "GET /api/v1/calls/{call_id} - Get call details",
+    "PATCH /api/v1/queue/{call_id}/status - Update queue status",
+    "WS /ws - WebSocket audio frame stream",
+    "GET /health - Health check endpoint"
+  ]
+}
