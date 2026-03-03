@@ -1,0 +1,76 @@
+---
+title: 'Health Check'
+description: 'GET /health - Service health check endpoint'
+---
+
+## Health Check
+
+<ParamField path="/health" type="GET">
+  Check if the API service is running
+</ParamField>
+
+### Endpoint
+
+```
+GET /health
+```
+
+### Description
+
+Simple health check endpoint to verify the API service is running and responsive. Returns a basic status object.
+
+### Request
+
+No parameters required.
+
+#### cURL Example
+
+```bash
+curl http://localhost:8000/health
+```
+
+### Response
+
+<ResponseField name="status" type="string" required>
+  Always returns `"ok"` if the service is healthy
+</ResponseField>
+
+#### Success Response (200 OK)
+
+```json
+{
+  "status": "ok"
+}
+```
+
+### Response Codes
+
+- `200 OK` - Service is healthy and running
+- `503 Service Unavailable` - Service is down (connection refused/timeout)
+
+### Usage
+
+This endpoint is typically used by:
+- Load balancers for health checks
+- Monitoring systems to verify service availability
+- Container orchestration platforms (Kubernetes, Docker Swarm)
+- CI/CD pipelines for deployment verification
+
+### Implementation
+
+Location: `app/main.py:703-705`
+
+```python
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
+```
+
+### Notes
+
+- This endpoint does not check dependencies (database, external APIs)
+- For production use, consider adding checks for:
+  - Database connectivity
+  - External API availability (Telnyx, Deepgram)
+  - Queue system health
+  - Memory/CPU usage metrics

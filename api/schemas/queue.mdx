@@ -1,0 +1,48 @@
+---
+title: 'QueueItem'
+description: 'Schema for emergency call queue management'
+---
+
+The `QueueItem` schema represents an emergency call in the dispatch queue, including priority information and routing context.
+
+## Schema definition
+
+<ResponseField name="call_id" type="string" required>
+  Unique identifier for the emergency call, matching the call_id in the CallPacket
+</ResponseField>
+
+<ResponseField name="priority" type="integer" default="0">
+  Priority level for the call in the queue. Higher values indicate higher priority. Default is 0 for standard priority calls.
+</ResponseField>
+
+<ResponseField name="reason" type="string">
+  Optional explanation for the assigned priority level or special routing instructions
+</ResponseField>
+
+## Example
+
+```json
+{
+  "call_id": "call_abc123xyz",
+  "priority": 10,
+  "reason": "High distress score detected with fire hazard indicators"
+}
+```
+
+## Priority levels
+
+<Info>
+Priority levels are typically assigned based on analysis of the CallPacket data, including distress scores, detected hazards, and identified intents.
+</Info>
+
+Common priority assignments:
+
+- **0-3**: Standard calls, non-emergency situations
+- **4-6**: Moderate priority, minor emergencies
+- **7-9**: High priority, serious situations requiring rapid response
+- **10+**: Critical emergencies, life-threatening situations
+
+## Related schemas
+
+- [CallPacket](/api/schemas/call-packet) - Contains the analysis data used to determine queue priority
+- [Telephony Webhooks](/api/schemas/telephony) - Initial call data from telephony provider

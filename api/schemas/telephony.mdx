@@ -1,0 +1,60 @@
+---
+title: 'Telephony Webhooks'
+description: 'Incoming call webhook schemas for telephony integration'
+---
+
+The telephony schemas handle incoming call webhooks from your telephony provider (e.g., Telnyx). These webhooks trigger the call processing pipeline.
+
+## IncomingCallWebhook
+
+Received when a new emergency call is initiated.
+
+<ResponseField name="call_control_id" type="string" required>
+  Unique identifier for controlling the call session. Used for call management operations like answer, transfer, or hang up.
+</ResponseField>
+
+<ResponseField name="to" type="string" required>
+  Phone number that received the call (the emergency dispatch number)
+</ResponseField>
+
+<ResponseField name="from_" type="string" required>
+  Phone number of the caller initiating the emergency call
+</ResponseField>
+
+<Note>
+This schema represents the base implementation. Additional fields should be added based on your telephony provider's webhook specification (e.g., Telnyx, Twilio, etc.).
+</Note>
+
+## Example
+
+```json
+{
+  "call_control_id": "v3:T02llQxIyaOgXRGxMl7HkHUsHW6PaNss",
+  "to": "+15551234567",
+  "from_": "+15559876543"
+}
+```
+
+## Integration notes
+
+<Info>
+The `from_` field uses an underscore suffix because `from` is a reserved keyword in Python.
+</Info>
+
+### Extending the schema
+
+Depending on your telephony provider, you may want to add additional fields such as:
+
+- **call_session_id**: Additional session identifier
+- **direction**: Call direction (inbound/outbound)
+- **state**: Current call state (ringing, answered, etc.)
+- **start_time**: Timestamp when the call was initiated
+- **caller_id_name**: Caller ID display name if available
+- **metadata**: Custom metadata attached to the call
+
+Refer to your telephony provider's documentation for the complete webhook payload specification.
+
+## Related schemas
+
+- [CallPacket](/api/schemas/call-packet) - Processed call data created from telephony webhooks
+- [Queue Item](/api/schemas/queue) - Queue management for incoming calls

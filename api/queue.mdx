@@ -1,0 +1,418 @@
+---
+title: 'Queue Management'
+description: 'Queue list and status update endpoints'
+---
+
+## Get Queue
+
+<ParamField path="/api/v1/queue" type="GET">
+  Retrieve all dispatch queue items sorted by priority
+</ParamField>
+
+### Endpoint
+
+```
+GET /api/v1/queue
+```
+
+### Description
+
+Returns all items in the dispatch queue, sorted by risk level, status, and creation time. Items remain in the queue through their lifecycle (OPEN → IN_PROGRESS → DISPATCHED → RESOLVED).
+
+### Request
+
+No parameters required.
+
+#### cURL Example
+
+```bash
+curl http://localhost:8000/api/v1/queue
+```
+
+### Response
+
+Returns an array of queue items.
+
+<ResponseField name="id" type="string" required>
+  Call ID (same as `call_session_id`)
+</ResponseField>
+
+<ResponseField name="risk_level" type="string" required>
+  Risk classification: `CRITICAL`, `ELEVATED`, `NORMAL`, or `LOW`
+</ResponseField>
+
+<ResponseField name="risk_score" type="number" required>
+  Numeric risk score (0.0 to 1.0)
+</ResponseField>
+
+<ResponseField name="category" type="string" required>
+  Service category: `EMS`, `FIRE`, `POLICE`, or `OTHER`
+</ResponseField>
+
+<ResponseField name="tags" type="array" required>
+  Array of semantic tags extracted from call (e.g., `["FIRE", "SMOKE"]`)
+</ResponseField>
+
+<ResponseField name="emotion" type="string">
+  Caller's emotional state (e.g., `"DISTRESSED"`, `"CALM"`)
+</ResponseField>
+
+<ResponseField name="summary" type="string">
+  AI-generated summary of the call
+</ResponseField>
+
+<ResponseField name="status" type="string" required>
+  Current queue status: `OPEN`, `IN_PROGRESS`, `DISPATCHED`, `RESOLVED`, or `CANCELLED`
+</ResponseField>
+
+<ResponseField name="created_at" type="string" required>
+  ISO 8601 timestamp when call ended and queue item was created
+</ResponseField>
+
+<ResponseField name="from_masked" type="string">
+  Masked caller phone number (only last 4 digits, e.g., `"•••1234"`)
+</ResponseField>
+
+<ResponseField name="to" type="string">
+  Emergency number called
+</ResponseField>
+
+#### Success Response (200 OK)
+
+```json
+[
+  {
+    "id": "abc123-def456-ghi789",
+    "risk_level": "CRITICAL",
+    "risk_score": 0.89,
+    "category": "FIRE",
+    "tags": ["FIRE", "SMOKE"],
+    "emotion": "DISTRESSED",
+    "summary": "Caller reports active fire in kitchen with heavy smoke",
+    "status": "OPEN",
+    "created_at": "2026-03-03T23:17:45Z",
+    "from_masked": "•••1234",
+    "to": "+15555559911"
+  },
+  {
+    "id": "xyz789-uvw456-rst123",
+    "risk_level": "ELEVATED",
+    "risk_score": 0.65,
+    "category": "EMS",
+    "tags": ["CHEST_PAIN"],
+    "emotion": "WORRIED",
+    "summary": "Male caller experiencing chest pain and shortness of breath",
+    "status": "IN_PROGRESS",
+    "created_at": "2026-03-03T23:15:22Z",
+    "from_masked": "•••5678",
+    "to": "+15555559911"
+  }
+]
+```
+
+#### Empty Queue (200 OK)
+
+```json
+[]
+```
+
+### Sorting Logic
+
+Items are sorted by:
+
+1. **Combined Weight** (descending)
+   - Risk weight: `CRITICAL=3`, `ELEVATED=2`, `NORMAL=1`, `LOW=0`
+   - Status weight: `OPEN=100`, `IN_PROGRESS=80`, `DISPATCHED=60`, `RESOLVED=-100`, `CANCELLED=-120`
+   - Combined = Risk weight + Status weight
+
+2. **Risk Score** (descending) - for items with same weight
+
+3. **Creation Time** (ascending) - oldest first for items with same weight and score
+
+This ensures:
+- CRITICAL + OPEN items appear first
+- Active items (OPEN, IN_PROGRESS) stay at top
+- Resolved/cancelled items sink to bottom
+- Within same priority, older calls come first
+
+### Implementation
+
+Location: `app/main.py:732-775`
+
+---
+
+## Get Live Queue
+
+<ParamField path="/api/v1/live_queue" type="GET">
+  Retrieve calls currently in progress with real-time updates
+</ParamField>
+
+### Endpoint
+
+```
+GET /api/v1/live_queue
+```
+
+### Description
+
+Returns calls that are currently active and streaming audio. This endpoint provides real-time updates of transcription, distress scores, and risk levels while calls are in progress.
+
+### Request
+
+No parameters required.
+
+#### cURL Example
+
+```bash
+curl http://localhost:8000/api/v1/live_queue
+```
+
+### Response
+
+<ResponseField name="id" type="string" required>
+  Call session ID
+</ResponseField>
+
+<ResponseField name="call_control_id" type="string" required>
+  Telnyx call control ID
+</ResponseField>
+
+<ResponseField name="from_masked" type="string" required>
+  Masked caller number
+</ResponseField>
+
+<ResponseField name="to" type="string" required>
+  Called number
+</ResponseField>
+
+<ResponseField name="started_at" type="string" required>
+  ISO 8601 timestamp when call started
+</ResponseField>
+
+<ResponseField name="status" type="string" required>
+  Call status: `LIVE`
+</ResponseField>
+
+<ResponseField name="transcript_live" type="string">
+  Real-time partial transcript (updated as caller speaks)
+</ResponseField>
+
+<ResponseField name="distress" type="number">
+  Current distress score (0.0 to 1.0)
+</ResponseField>
+
+<ResponseField name="max_distress" type="number">
+  Maximum distress score observed during call
+</ResponseField>
+
+<ResponseField name="voiced_seconds" type="number">
+  Seconds of voice activity detected
+</ResponseField>
+
+<ResponseField name="risk_level" type="string" required>
+  Current risk assessment (updates in real-time)
+</ResponseField>
+
+<ResponseField name="risk_score" type="number" required>
+  Current risk score
+</ResponseField>
+
+<ResponseField name="emotion" type="string">
+  Detected emotion (may be null during active call)
+</ResponseField>
+
+<ResponseField name="category" type="string">
+  Service category (may be null during active call)
+</ResponseField>
+
+<ResponseField name="tags" type="array" required>
+  Extracted tags (usually empty during active call)
+</ResponseField>
+
+<ResponseField name="summary" type="string" required>
+  Summary text (usually "Listening…" during active call)
+</ResponseField>
+
+#### Success Response (200 OK)
+
+```json
+[
+  {
+    "id": "live-call-123",
+    "call_control_id": "v3:control-789",
+    "from_masked": "•••9876",
+    "to": "+15555559911",
+    "started_at": "2026-03-03T23:20:15Z",
+    "status": "LIVE",
+    "transcript_live": "There's someone breaking into my house right now",
+    "distress": 0.78,
+    "max_distress": 0.83,
+    "voiced_seconds": 12.4,
+    "risk_level": "CRITICAL",
+    "risk_score": 0.78,
+    "emotion": null,
+    "category": null,
+    "tags": [],
+    "summary": "Listening…"
+  }
+]
+```
+
+### Implementation
+
+Location: `app/main.py:777-811`
+
+### Usage Notes
+
+- This endpoint is designed for polling (every 1-2 seconds)
+- Used by live call monitoring dashboards
+- Items appear when call is answered, removed when call ends
+- Risk levels update in real-time based on audio analysis
+- Final analysis happens on hangup and creates queue item
+
+---
+
+## Update Queue Status
+
+<ParamField path="/api/v1/queue/{call_id}/status" type="PATCH">
+  Update the status of a queue item
+</ParamField>
+
+### Endpoint
+
+```
+PATCH /api/v1/queue/{call_id}/status
+```
+
+### Path Parameters
+
+<ParamField path="call_id" type="string" required>
+  The call ID (queue item ID) to update
+</ParamField>
+
+### Request
+
+#### Headers
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`
+</ParamField>
+
+#### Request Body
+
+<ParamField body="status" type="string" required>
+  New status value: `OPEN`, `IN_PROGRESS`, `DISPATCHED`, `RESOLVED`, or `CANCELLED`
+</ParamField>
+
+<ParamField body="note" type="string">
+  Optional note to record with status change
+</ParamField>
+
+#### Example Request
+
+```json
+{
+  "status": "IN_PROGRESS",
+  "note": "Dispatcher reviewing call details"
+}
+```
+
+#### cURL Example
+
+```bash
+curl -X PATCH http://localhost:8000/api/v1/queue/abc123-def456-ghi789/status \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "DISPATCHED",
+    "note": "Fire unit #3 dispatched to location"
+  }'
+```
+
+### Response
+
+Returns the updated queue item.
+
+<ResponseField name="id" type="string" required>
+  Call ID
+</ResponseField>
+
+<ResponseField name="status" type="string" required>
+  Updated status
+</ResponseField>
+
+<ResponseField name="risk_level" type="string" required>
+  Risk level
+</ResponseField>
+
+<ResponseField name="risk_score" type="number" required>
+  Risk score
+</ResponseField>
+
+<ResponseField name="category" type="string" required>
+  Service category
+</ResponseField>
+
+<ResponseField name="tags" type="array" required>
+  Semantic tags
+</ResponseField>
+
+<ResponseField name="emotion" type="string">
+  Caller emotion
+</ResponseField>
+
+<ResponseField name="summary" type="string">
+  Call summary
+</ResponseField>
+
+<ResponseField name="created_at" type="string" required>
+  Creation timestamp
+</ResponseField>
+
+<ResponseField name="status_history" type="array">
+  Array of status change records (if notes were provided)
+</ResponseField>
+
+#### Success Response (200 OK)
+
+```json
+{
+  "id": "abc123-def456-ghi789",
+  "status": "DISPATCHED",
+  "risk_level": "CRITICAL",
+  "risk_score": 0.89,
+  "category": "FIRE",
+  "tags": ["FIRE", "SMOKE"],
+  "emotion": "DISTRESSED",
+  "summary": "Caller reports active fire in kitchen with heavy smoke",
+  "created_at": "2026-03-03T23:17:45Z",
+  "status_history": [
+    {
+      "new_status": "DISPATCHED",
+      "note": "Fire unit #3 dispatched to location",
+      "ts": "2026-03-03T23:18:30Z"
+    }
+  ]
+}
+```
+
+#### Error Response (404 Not Found)
+
+```json
+{
+  "detail": "Queue item not found"
+}
+```
+
+### Implementation
+
+Location: `app/main.py:847-878`
+
+### Usage Notes
+
+- Status transitions are not enforced (can move to any status)
+- Consider implementing workflow rules in production:
+  - `OPEN` → `IN_PROGRESS` → `DISPATCHED` → `RESOLVED`
+  - Prevent moving back to earlier states
+  - Log all status changes
+- The `note` field is optional but recommended for audit trails
+- Status history is stored in memory (will be lost on restart in dev mode)

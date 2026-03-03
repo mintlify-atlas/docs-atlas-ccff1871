@@ -1,0 +1,188 @@
+---
+title: DispatchAI
+description: Real-time emergency call triage powered by AI
+---
+
+# Welcome to DispatchAI
+
+DispatchAI is a real-time emergency call triage system that uses AI to analyze incoming calls, extract critical information, and prioritize them for dispatchers. The system ingests live phone calls via Telnyx, streams audio through parallel analysis agents, and produces a ranked priority queue to help dispatchers act on the most critical calls first.
+
+<Note>
+  DispatchAI combines real-time speech-to-text transcription, audio distress analysis, emotion detection, and semantic classification to automatically triage emergency calls.
+</Note>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Real-Time Audio Streaming" icon="microphone">
+    Stream live audio from Telnyx calls via WebSocket for instant analysis
+  </Card>
+  
+  <Card title="Parallel Analysis Pipeline" icon="diagram-project">
+    Run audio distress detection and NLP analysis simultaneously for faster results
+  </Card>
+  
+  <Card title="Intelligent Priority Ranking" icon="ranking-star">
+    Automatically score and queue calls based on risk level, category, and semantic tags
+  </Card>
+  
+  <Card title="Multi-Provider Support" icon="plug">
+    Integrate with Deepgram (STT), OpenAI (emotion), and Telnyx (telephony)
+  </Card>
+</CardGroup>
+
+## How It Works
+
+DispatchAI processes emergency calls through a multi-stage pipeline:
+
+```mermaid
+graph LR
+    A[Telnyx Webhook] --> B[/api/v1/call/incoming]
+    B --> C[Audio Stream /ws]
+    C --> D[Parallel Agents]
+    D --> E[Audio Track]
+    D --> F[NLP Track]
+    E --> G[Merger]
+    F --> G
+    G --> H[CallPacket]
+    H --> I[Ranking Service]
+    I --> J[Priority Queue]
+    J --> K[Dashboard]
+```
+
+<Steps>
+  <Step title="Incoming Call">
+    Telnyx sends a webhook to `/api/v1/call/incoming` when a call is initiated
+  </Step>
+  
+  <Step title="Audio Streaming">
+    The system answers the call and starts streaming audio to the WebSocket endpoint `/ws`
+  </Step>
+  
+  <Step title="Parallel Analysis">
+    Audio and NLP tracks run simultaneously:
+    - **Audio Track**: Analyzes voice distress using RMS-based VAD and EMA smoothing
+    - **NLP Track**: Transcribes speech with Deepgram and classifies intent
+  </Step>
+  
+  <Step title="Packet Generation">
+    The merger combines results into a CallPacket with transcript, distress score, emotion, and semantic tags
+  </Step>
+  
+  <Step title="Priority Ranking">
+    The ranking service scores the call based on:
+    - Risk level (CRITICAL, ELEVATED, NORMAL, LOW)
+    - Service category (EMS, FIRE, POLICE, OTHER)
+    - Semantic tags (GUNSHOT, CARDIAC_ARREST, FIRE, etc.)
+  </Step>
+  
+  <Step title="Queue Display">
+    Dispatchers view the ranked queue via the dashboard or `/api/v1/queue` endpoint
+  </Step>
+</Steps>
+
+## CallPacket Schema
+
+Each processed call produces a `CallPacket` with comprehensive analysis:
+
+```json
+{
+  "call_id": "8f3e91a2-...",
+  "call_control_id": "v3:...",
+  "from_masked": "••••5678",
+  "to": "+15551234567",
+  "duration_seconds": 45,
+  "audio": {
+    "sample_rate": 8000,
+    "voiced_seconds": 32.4,
+    "distress_score": 0.87,
+    "distress_max": 0.92,
+    "distress_bucket": "HIGH_RISK"
+  },
+  "nlp": {
+    "transcript": "There's been a shooting at 123 Main Street. Someone is down and bleeding.",
+    "emotion": {
+      "label": "HIGHLY_DISTRESSED",
+      "sentiment": "negative",
+      "intensity": 0.89
+    },
+    "category": "EMS",
+    "category_confidence": 0.95,
+    "tags": ["GUNSHOT", "BLEEDING", "TRAUMA"],
+    "summary": "Shooting incident with victim bleeding at 123 Main Street"
+  },
+  "risk": {
+    "level": "CRITICAL",
+    "score": 0.92
+  },
+  "routing": {
+    "priority": "CRITICAL",
+    "recommended_unit": "EMS",
+    "recommended_tags": ["GUNSHOT", "BLEEDING", "TRAUMA"]
+  },
+  "ranking": {
+    "weight": 142.5,
+    "score": 0.92,
+    "created_at": "2024-03-15T18:42:31Z"
+  }
+}
+```
+
+<Warning>
+  The `from` field is masked for privacy, showing only the last 4 digits as `••••1234`
+</Warning>
+
+## Quick Links
+
+<CardGroup cols={3}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get up and running in 5 minutes
+  </Card>
+  
+  <Card title="Architecture" icon="sitemap" href="/architecture">
+    Understand the system design
+  </Card>
+  
+  <Card title="API Reference" icon="code" href="/api-reference">
+    Explore the REST and WebSocket APIs
+  </Card>
+</CardGroup>
+
+## Use Cases
+
+### Emergency Call Centers (911/999)
+
+Automatically prioritize incoming emergency calls to ensure life-threatening situations are handled first. The system detects keywords like "not breathing," "unconscious," or "gunshot" and elevates priority even if the caller sounds calm (shock/dissociation).
+
+### Hospital Triage Lines
+
+Route calls to appropriate departments (EMS, trauma, cardiology) based on semantic classification and symptom tags.
+
+### Crisis Hotlines
+
+Detect elevated distress and suicidal ideation to route high-risk callers to specialized counselors immediately.
+
+## Technical Stack
+
+- **Backend**: FastAPI (Python 3.10+)
+- **Telephony**: Telnyx (WebRTC & Call Control API)
+- **Speech-to-Text**: Deepgram (Nova-2 model)
+- **Emotion Detection**: Deepgram Text Intelligence / OpenAI GPT-4o
+- **Audio Analysis**: Custom RMS-based VAD with EMA distress scoring
+- **Queue Storage**: In-memory (dev) / PostgreSQL (production)
+
+## Next Steps
+
+<Steps>
+  <Step title="Install Dependencies">
+    Follow the [Quickstart](/quickstart) to set up your development environment
+  </Step>
+  
+  <Step title="Configure Providers">
+    Obtain API keys for Telnyx, Deepgram, and OpenAI
+  </Step>
+  
+  <Step title="Run Your First Call">
+    Make a test call and watch it appear in the queue
+  </Step>
+</Steps>

@@ -1,0 +1,285 @@
+---
+title: Environment Variables
+description: Configuration and environment variables for DispatchAI deployment
+---
+
+## Overview
+
+DispatchAI uses environment variables for all configuration. Variables are loaded from a `.env` file via `python-dotenv` at application startup.
+
+## Configuration File
+
+Create a `.env` file in the project root:
+
+```bash
+cp .env.example .env
+```
+
+## Required Variables
+
+### Server Configuration
+
+<ParamField path="PORT" type="integer" default="8000">
+  Port for the uvicorn server. Must match the port configured in ngrok tunnels.
+</ParamField>
+
+<ParamField path="APP_ENV" type="string" default="dev">
+  Application environment. Valid values: `dev`, `prod`
+  
+  Controls storage backend selection:
+  - `dev`: Uses in-memory storage (data lost on restart)
+  - `prod`: Currently uses in-memory storage (Postgres support planned)
+</ParamField>
+
+### Telephony (Telnyx)
+
+<ParamField path="TELNYX_API_KEY" type="string" required>
+  Telnyx REST API key for call control operations.
+  
+  Obtain from: [https://portal.telnyx.com](https://portal.telnyx.com)
+  
+  Used for:
+  - Answering incoming calls
+  - Starting audio streams
+  - TTS greeting playback
+  
+  Referenced in: `app/main.py:27`
+</ParamField>
+
+<ParamField path="TELNYX_WEBHOOK_SECRET" type="string">
+  Optional webhook signature verification secret.
+  
+  Currently not enforced but recommended for production deployments.
+</ParamField>
+
+### Public URLs (ngrok)
+
+<ParamField path="NGROK_AUTHTOKEN" type="string" required>
+  ngrok authentication token for persistent tunnels.
+  
+  Obtain from: [https://dashboard.ngrok.com](https://dashboard.ngrok.com)
+  
+  Required for `dev_start.sh` to automatically start tunnels.
+</ParamField>
+
+<ParamField path="WS_PUBLIC_URL" type="string" required>
+  Public WebSocket URL for Telnyx to stream audio frames.
+  
+  Format: `wss://your-domain.ngrok.io/ws`
+  
+  <Warning>
+    This URL must be publicly accessible from Telnyx servers. Update this value whenever your ngrok tunnel URL changes.
+  </Warning>
+  
+  Referenced in: `app/main.py:28`, `app/main.py:206`
+</ParamField>
+
+<ParamField path="HTTP_PUBLIC_URL" type="string">
+  Public HTTP URL for webhook endpoints.
+  
+  Format: `https://your-domain.ngrok.io`
+</ParamField>
+
+### Speech-to-Text (Deepgram)
+
+<ParamField path="DEEPGRAM_API_KEY" type="string" required>
+  Deepgram API key for speech transcription and sentiment analysis.
+  
+  Obtain from: [https://console.deepgram.com](https://console.deepgram.com)
+  
+  Used for:
+  - Batch transcription of call recordings (Nova-2 model)
+  - Real-time sentiment analysis via Text Intelligence API
+  
+  Referenced in: `app/main.py:29`, `app/agents/emotion.py:11`
+</ParamField>
+
+### AI Models (OpenAI)
+
+<ParamField path="OPENAI_API_KEY" type="string">
+  OpenAI API key for GPT-powered features.
+  
+  Obtain from: [https://platform.openai.com/api-keys](https://platform.openai.com/api-keys)
+  
+  Used for:
+  - Call summary generation (gpt-4o-mini)
+  - Emotion classification (optional, falls back to heuristic)
+  
+  If not provided, the system falls back to heuristic-based summaries.
+  
+  Referenced in: `app/agents/summary.py:6`, `app/agents/emotion.py:9`
+</ParamField>
+
+<ParamField path="OPENAI_MODEL_EMOTION" type="string" default="gpt-5-nano">
+  OpenAI model to use for emotion analysis when `EMOTION_PROVIDER=openai`.
+</ParamField>
+
+### AI Provider Selection
+
+<ParamField path="EMOTION_PROVIDER" type="string" default="heuristic">
+  Emotion analysis provider. Valid values:
+  
+  - `heuristic`: Rule-based classifier using distress score + keyword matching (no API cost)
+  - `deepgram`: Deepgram Text Intelligence sentiment API
+  - `openai`: GPT-based emotion classification
+  
+  Referenced in: `app/agents/emotion.py:8`
+</ParamField>
+
+### Database (Planned)
+
+<ParamField path="DATABASE_URL" type="string">
+  PostgreSQL connection string.
+  
+  Format: `postgresql://user:pass@host:5432/dbname`
+  
+  Currently unused. The system uses in-memory storage via `InMemoryCallStore`.
+  
+  Referenced in: `app/main.py:83`
+</ParamField>
+
+### Storage (Planned)
+
+<ParamField path="S3_BUCKET" type="string">
+  S3 bucket name for call recording storage.
+  
+  Currently unused. Call recordings are stored locally in `data/recordings/`.
+  
+  Referenced in: `app/main.py:84`
+</ParamField>
+
+## Example Configuration
+
+### Development
+
+```bash
+# Server
+PORT=8000
+APP_ENV=dev
+
+# Telnyx
+TELNYX_API_KEY=KEY01234567890abcdefABCDEF
+TELNYX_WEBHOOK_SECRET=
+
+# ngrok
+NGROK_AUTHTOKEN=2abcdefGHIJKLMNOP_1234567890qrstuvwxyz
+HTTP_PUBLIC_URL=https://abc123.ngrok.io
+WS_PUBLIC_URL=wss://abc123.ngrok.io/ws
+
+# Deepgram
+DEEPGRAM_API_KEY=0123456789abcdef0123456789abcdef01234567
+
+# OpenAI (optional)
+OPENAI_API_KEY=sk-proj-abcdefghijklmnopqrstuvwxyz1234567890ABCDEFGHIJKLMNOP
+
+# Providers
+EMOTION_PROVIDER=deepgram
+```
+
+### Production
+
+```bash
+# Server
+PORT=8000
+APP_ENV=prod
+
+# Telnyx
+TELNYX_API_KEY=KEY_prod_01234567890abcdefABCDEF
+TELNYX_WEBHOOK_SECRET=whsec_prod_0123456789abcdef
+
+# Public URLs (use your production domain)
+HTTP_PUBLIC_URL=https://api.dispatchai.example.com
+WS_PUBLIC_URL=wss://api.dispatchai.example.com/ws
+
+# Deepgram
+DEEPGRAM_API_KEY=prod_0123456789abcdef0123456789abcdef01234567
+
+# OpenAI
+OPENAI_API_KEY=sk-prod-abcdefghijklmnopqrstuvwxyz1234567890ABCDEF
+
+# Providers
+EMOTION_PROVIDER=deepgram
+
+# Database (when implemented)
+DATABASE_URL=postgresql://dispatchai:secure_password@db.example.com:5432/dispatchai_prod
+
+# Storage (when implemented)
+S3_BUCKET=dispatchai-prod-recordings
+```
+
+## Environment Variable Loading
+
+Variables are loaded at application startup in `app/main.py`:
+
+```python
+from dotenv import load_dotenv
+import os
+
+load_dotenv()  # Loads .env file
+
+TELNYX_API_KEY = os.getenv("TELNYX_API_KEY")
+WS_PUBLIC_URL = os.getenv("WS_PUBLIC_URL")
+DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")
+```
+
+<Warning>
+  **Security Note**: Never commit `.env` files to version control. The `.env.example` file provides a template without sensitive values.
+</Warning>
+
+## Configuration Validation
+
+The application performs minimal validation at startup. Missing critical variables will cause runtime errors:
+
+- If `TELNYX_API_KEY` is missing: Call control operations will fail
+- If `WS_PUBLIC_URL` is missing: Audio streaming will not start
+- If `DEEPGRAM_API_KEY` is missing: Transcription will be skipped
+- If `OPENAI_API_KEY` is missing: Falls back to heuristic summaries
+
+## Runtime Configuration Changes
+
+<Warning>
+  Environment variables are loaded once at startup. Changes to `.env` require an application restart to take effect.
+</Warning>
+
+To apply configuration changes:
+
+```bash
+# Stop the server (Ctrl+C)
+# Edit .env
+vim .env
+
+# Restart
+./scripts/dev_start.sh
+```
+
+## Troubleshooting
+
+### Variables not loading
+
+**Symptom**: Configuration values are `None` or default values are used
+
+**Solution**:
+1. Verify `.env` file exists in project root
+2. Check file format (no spaces around `=`, one variable per line)
+3. Ensure no quotes around values unless part of the actual value
+4. Restart the application
+
+### ngrok tunnel URL changes
+
+**Symptom**: Webhooks stop working after restart
+
+**Solution**:
+1. Check ngrok console output for new public URL
+2. Update `WS_PUBLIC_URL` in `.env`
+3. Update webhook URL in Telnyx portal dashboard
+4. Restart application
+
+### API key authentication failures
+
+**Symptom**: 401 Unauthorized errors from external APIs
+
+**Solution**:
+1. Verify API key is valid and not expired
+2. Check for extra whitespace in `.env` values
+3. Confirm API key has required permissions
+4. Test API key directly with curl before debugging application

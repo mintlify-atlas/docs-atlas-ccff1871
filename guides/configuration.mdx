@@ -1,0 +1,408 @@
+---
+title: 'Configuration'
+description: 'Environment variables and configuration options for DispatchAI'
+---
+
+DispatchAI uses environment variables for all configuration. This guide documents every variable and its purpose.
+
+## Configuration File
+
+All settings are stored in `.env` at the project root:
+
+```bash
+# Copy the template
+cp .env.example .env
+
+# Edit with your values
+vim .env
+```
+
+<Warning>
+  Never commit `.env` to version control. Sensitive credentials like API keys should be kept secure.
+</Warning>
+
+## Required Variables
+
+These variables are essential for core functionality:
+
+### Server Configuration
+
+<ParamField path="PORT" type="integer" default="8000">
+  Port number for the uvicorn server.
+
+  ```bash .env
+  PORT=8000
+  ```
+
+  Referenced in: `app/core/config.py:6`
+</ParamField>
+
+### Telnyx (Telephony Provider)
+
+<ParamField path="TELNYX_API_KEY" type="string" required>
+  Telnyx REST API key for call control operations.
+
+  ```bash .env
+  TELNYX_API_KEY=KEY...
+  ```
+
+  **Where to get it:**
+  1. Log in to [Telnyx Portal](https://portal.telnyx.com)
+  2. Navigate to **API Keys** under Settings
+  3. Create a new API key with Call Control permissions
+
+  **Used for:**
+  - Answering incoming calls (`app/main.py:184`)
+  - Starting audio streams (`app/main.py:202`)
+  - Text-to-speech greeting (`app/main.py:190`)
+
+  Referenced in: `app/main.py:27`, `app/core/config.py:4`
+</ParamField>
+
+<ParamField path="TELNYX_WEBHOOK_SECRET" type="string" required>
+  Webhook signature secret for verifying incoming Telnyx events.
+
+  ```bash .env
+  TELNYX_WEBHOOK_SECRET=your_secret_here
+  ```
+
+  <Note>
+    This is optional during development but **required in production** to prevent webhook spoofing.
+  </Note>
+
+  Referenced in: `.env.example:6`
+</ParamField>
+
+### Deepgram (Speech-to-Text)
+
+<ParamField path="DEEPGRAM_API_KEY" type="string" required>
+  Deepgram API key for real-time transcription and batch audio processing.
+
+  ```bash .env
+  DEEPGRAM_API_KEY=your_deepgram_key
+  ```
+
+  **Where to get it:**
+  1. Sign up at [Deepgram Console](https://console.deepgram.com)
+  2. Create a new API key with Nova-2 model access
+  3. Ensure sufficient credits for live streaming
+
+  **Used for:**
+  - Live transcription via WebSocket (`app/agents/stt_client.py`)
+  - Batch transcription of recorded calls (`app/main.py:324-347`)
+  - Emotion sentiment analysis (`app/agents/emotion.py:119-251`)
+
+  Referenced in: `app/main.py:29`, `app/agents/emotion.py:11`
+</ParamField>
+
+### ngrok (Development Tunnels)
+
+<ParamField path="NGROK_AUTHTOKEN" type="string" required>
+  ngrok authentication token for creating persistent public tunnels.
+
+  ```bash .env
+  NGROK_AUTHTOKEN=your_ngrok_token
+  ```
+
+  **Where to get it:**
+  1. Sign up at [ngrok Dashboard](https://dashboard.ngrok.com)
+  2. Copy your authtoken from the Getting Started page
+
+  **Why it's needed:**
+  Telnyx webhooks require a public URL to send call events. In development, ngrok exposes your local server.
+
+  Referenced in: `app/core/config.py:5`, `scripts/dev_start.sh:23-44`
+</ParamField>
+
+<ParamField path="HTTP_PUBLIC_URL" type="string">
+  Override for the public HTTP URL (auto-detected from ngrok if not set).
+
+  ```bash .env
+  HTTP_PUBLIC_URL=https://your-domain.com
+  ```
+
+  Use this in production when deploying to a fixed domain.
+
+  Referenced in: `.env.example:10`
+</ParamField>
+
+<ParamField path="WS_PUBLIC_URL" type="string">
+  Public WebSocket URL for Telnyx audio streaming.
+
+  ```bash .env
+  WS_PUBLIC_URL=wss://your-domain.com/ws
+  ```
+
+  **Auto-configured in dev mode:**
+  The `dev_start.sh` script automatically generates this from ngrok.
+
+  **Production setup:**
+  Point this to your WebSocket endpoint behind a reverse proxy (nginx, Caddy, etc.)
+
+  Referenced in: `app/main.py:28`, `app/main.py:206`
+</ParamField>
+
+## Optional Variables
+
+These enhance functionality but aren't required:
+
+### OpenAI (LLM Services)
+
+<ParamField path="OPENAI_API_KEY" type="string">
+  OpenAI API key for advanced emotion classification and call summarization.
+
+  ```bash .env
+  OPENAI_API_KEY=sk-...
+  ```
+
+  **Where to get it:**
+  [OpenAI API Keys](https://platform.openai.com/api-keys)
+
+  **Fallback behavior:**
+  If not set, DispatchAI uses heuristic-based emotion detection and simple transcript summaries.
+
+  - Emotion: `app/agents/emotion.py:254-331` (falls back to `_analyze_emotion_heuristic`)
+  - Summary: `app/agents/summary.py:14-38` (falls back to first-sentence extraction)
+
+  Referenced in: `app/agents/emotion.py:9`, `app/agents/summary.py:6`
+</ParamField>
+
+<ParamField path="OPENAI_MODEL_EMOTION" type="string" default="gpt-5-nano">
+  OpenAI model for emotion classification.
+
+  ```bash .env
+  OPENAI_MODEL_EMOTION=gpt-4o-mini
+  ```
+
+  <Tip>
+    Use faster/cheaper models like `gpt-4o-mini` for real-time classification.
+  </Tip>
+
+  Referenced in: `app/agents/emotion.py:10`
+</ParamField>
+
+### Provider Selection
+
+<ParamField path="EMOTION_PROVIDER" type="enum" default="heuristic">
+  Choose the emotion detection provider.
+
+  **Options:**
+  - `heuristic` - Rule-based keyword matching (no API key required)
+  - `deepgram` - Deepgram sentiment analysis
+  - `openai` - OpenAI LLM classification
+
+  ```bash .env
+  EMOTION_PROVIDER=deepgram
+  ```
+
+  **Provider comparison:**
+
+  | Provider | Speed | Accuracy | Cost | API Key Required |
+  |----------|-------|----------|------|------------------|
+  | heuristic | ⚡️ Instant | Medium | Free | No |
+  | deepgram | Fast | High | Low | DEEPGRAM_API_KEY |
+  | openai | Slower | Highest | Medium | OPENAI_API_KEY |
+
+  Implementation: `app/agents/emotion.py:334-351`
+
+  Referenced in: `app/agents/emotion.py:8`
+</ParamField>
+
+### Environment Settings
+
+<ParamField path="APP_ENV" type="enum" default="dev">
+  Application environment mode.
+
+  **Options:**
+  - `dev` - Development mode with debug logging and in-memory storage
+  - `prod` - Production mode (future: enables database persistence)
+
+  ```bash .env
+  APP_ENV=prod
+  ```
+
+  Referenced in: `app/main.py:82`
+</ParamField>
+
+<ParamField path="DATABASE_URL" type="string">
+  PostgreSQL connection string (future use).
+
+  ```bash .env
+  DATABASE_URL=postgresql://user:pass@localhost:5432/dispatchai
+  ```
+
+  <Note>
+    Currently unused. DispatchAI uses in-memory storage (`InMemoryCallStore`).
+  </Note>
+
+  Referenced in: `app/main.py:83`
+</ParamField>
+
+<ParamField path="S3_BUCKET" type="string">
+  S3 bucket name for storing call recordings (future use).
+
+  ```bash .env
+  S3_BUCKET=my-dispatchai-recordings
+  ```
+
+  Referenced in: `app/main.py:84`
+</ParamField>
+
+## Configuration Loading
+
+DispatchAI loads configuration using pydantic Settings:
+
+```python app/core/config.py
+from pydantic import BaseSettings
+
+class Settings(BaseSettings):
+    telnyx_api_key: str | None = None
+    ngrok_authtoken: str | None = None
+    port: int = 8000
+
+    class Config:
+        env_prefix = ""
+        case_sensitive = False
+
+settings = Settings()
+```
+
+**Key features:**
+- **Case-insensitive**: `PORT`, `port`, and `Port` all work
+- **Type validation**: Invalid types raise errors at startup
+- **Automatic loading**: Reads from `.env` via `python-dotenv`
+
+## ngrok Configuration
+
+The `ops/ngrok.yml` file defines tunnel configuration:
+
+```yaml ops/ngrok.yml
+version: "2"
+tunnels:
+  api:
+    addr: 8000
+    proto: http
+    inspect: false
+  ws:
+    addr: 8000
+    proto: http
+    inspect: false
+```
+
+This creates two tunnels to the same port:
+1. **api tunnel** - For HTTP webhook endpoints
+2. **ws tunnel** - For WebSocket audio streaming
+
+<Tip>
+  Enable `inspect: true` to use ngrok's web inspector at `http://127.0.0.1:4040`
+</Tip>
+
+## Example Configurations
+
+### Minimal Development Setup
+
+```bash .env
+# Minimum required for testing
+PORT=8000
+TELNYX_API_KEY=KEY...
+NGROK_AUTHTOKEN=your_token
+DEEPGRAM_API_KEY=your_key
+```
+
+### Full Production Setup
+
+```bash .env
+# Server
+PORT=8000
+APP_ENV=prod
+
+# Telnyx
+TELNYX_API_KEY=KEY...
+TELNYX_WEBHOOK_SECRET=your_secret
+HTTP_PUBLIC_URL=https://api.yourdomain.com
+WS_PUBLIC_URL=wss://api.yourdomain.com/ws
+
+# AI Services
+DEEPGRAM_API_KEY=your_key
+OPENAI_API_KEY=sk-...
+EMOTION_PROVIDER=openai
+
+# Storage (future)
+DATABASE_URL=postgresql://...
+S3_BUCKET=prod-recordings
+```
+
+### Testing Without API Keys
+
+```bash .env
+# Minimum for local testing (no real calls)
+PORT=8000
+EMOTION_PROVIDER=heuristic
+# Skip TELNYX_API_KEY, DEEPGRAM_API_KEY, etc.
+```
+
+The system will fall back to mock/heuristic implementations.
+
+## Validation
+
+To verify your configuration:
+
+```python
+# test_config.py
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+required = ['TELNYX_API_KEY', 'DEEPGRAM_API_KEY', 'NGROK_AUTHTOKEN']
+missing = [k for k in required if not os.getenv(k)]
+
+if missing:
+    print(f"Missing required variables: {missing}")
+else:
+    print("✓ All required variables set")
+```
+
+## Security Best Practices
+
+<AccordionGroup>
+  <Accordion title="Use secrets management in production">
+    Don't commit `.env` files. Use platform secrets:
+
+    - **AWS**: AWS Secrets Manager or Parameter Store
+    - **GCP**: Secret Manager
+    - **Kubernetes**: Sealed Secrets or External Secrets Operator
+    - **Docker**: Docker secrets
+  </Accordion>
+
+  <Accordion title="Rotate API keys regularly">
+    Set up a rotation schedule:
+
+    - Telnyx: Every 90 days
+    - OpenAI: Every 180 days
+    - Deepgram: Every 180 days
+  </Accordion>
+
+  <Accordion title="Verify webhook signatures">
+    Always set `TELNYX_WEBHOOK_SECRET` in production to prevent spoofed events.
+  </Accordion>
+
+  <Accordion title="Restrict API key permissions">
+    Use minimum required scopes:
+
+    - Telnyx: Call Control only (no billing access)
+    - OpenAI: Project-scoped keys
+    - Deepgram: Read-only for on-premise deployments
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Telephony Setup" icon="phone" href="/guides/telephony">
+    Configure Telnyx webhooks and test your first call
+  </Card>
+  <Card title="Agent Configuration" icon="robot" href="/guides/agents">
+    Customize NLP agents and classification rules
+  </Card>
+</CardGroup>

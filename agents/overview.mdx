@@ -1,0 +1,123 @@
+---
+title: Agent System Overview
+description: Understanding DispatchAI's multi-agent emergency call analysis system
+---
+
+## Introduction
+
+DispatchAI uses a multi-agent system to analyze emergency calls in real-time. The system processes both audio and text streams to provide dispatchers with critical information including:
+
+- Emergency service classification (EMS, FIRE, POLICE, OTHER)
+- Emotional state assessment
+- Situation summaries
+- Semantic tags for quick triage
+
+## Architecture
+
+The agent system follows a **dual-track processing architecture**:
+
+```
+┌─────────────┐
+│  Audio      │
+│  Stream     │──────┐
+└─────────────┘      │
+                     ├──► Pipeline Coordinator
+┌─────────────┐      │
+│  Speech-to- │      │
+│  Text (STT) │──────┘
+└─────────────┘
+       │
+       ▼
+┌─────────────┐
+│ Transcript  │
+└─────────────┘
+```
+
+### Processing Tracks
+
+1. **Audio Track** - Analyzes raw audio for distress signals
+2. **NLP Track** - Processes transcribed text for semantic understanding
+
+### Core Agents
+
+The system includes specialized agents that work together:
+
+| Agent | Purpose | Output |
+|-------|---------|--------|
+| **STT Client** | Converts speech to text | Real-time transcript |
+| **Emotion** | Classifies emotional state | CALM, TENSE, DISTRESSED, etc. |
+| **Service Classify** | Determines emergency type | EMS, FIRE, POLICE, OTHER |
+| **Summary** | Generates dispatcher brief | 1-2 sentence summary |
+
+## Data Flow
+
+1. **Audio Input** → STT Client produces partial and final transcripts
+2. **Parallel Processing**:
+   - Audio features → Distress score
+   - Transcript → Emotion, Service Classification, Summary
+3. **Results Merge** → Combined analysis packet
+
+## Key Concepts
+
+### Distress Score
+
+A float value between 0.0 and 1.0 indicating audio-based distress level:
+
+- `0.0 - 0.15`: CALM
+- `0.15 - 0.3`: TENSE
+- `0.3 - 0.7`: DISTRESSED
+- `0.7+`: HIGHLY_DISTRESSED
+
+### Service Categories
+
+Every call is classified into one of four primary categories:
+
+- **EMS** - Medical emergencies
+- **FIRE** - Fire, hazmat, rescue
+- **POLICE** - Crime, violence, public safety
+- **OTHER** - Non-emergency or unclear
+
+### Semantic Tags
+
+Detailed situation markers like `ACTIVE_SHOOTER`, `CARDIAC_ARREST`, `FIRE`, etc. that provide granular context beyond the primary category.
+
+<Note>
+The agent system is designed to handle **real-time streaming** - agents process data as it arrives rather than waiting for the complete call.
+</Note>
+
+## Configuration
+
+Agents are configured via environment variables:
+
+```bash
+# Emotion analysis provider
+EMOTION_PROVIDER=heuristic  # or "deepgram" or "openai"
+
+# API Keys
+OPENAI_API_KEY=sk-...
+DEEPGRAM_API_KEY=...
+
+# Models
+OPENAI_MODEL_EMOTION=gpt-5-nano
+```
+
+<Tip>
+The system gracefully degrades when API keys are missing - it falls back to heuristic analysis that works offline.
+</Tip>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Pipeline Coordination" icon="diagram-project" href="/agents/pipeline">
+    Learn how the pipeline orchestrates agents
+  </Card>
+  <Card title="Emotion Classification" icon="face-smile" href="/agents/emotion">
+    Understand emotional state detection
+  </Card>
+  <Card title="Service Classification" icon="siren-on" href="/agents/service-classify">
+    Explore emergency type detection
+  </Card>
+  <Card title="Summary Generation" icon="file-lines" href="/agents/summary">
+    See how AI summaries are created
+  </Card>
+</CardGroup>

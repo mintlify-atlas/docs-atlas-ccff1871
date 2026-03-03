@@ -1,0 +1,66 @@
+---
+title: 'CallPacket'
+description: 'Complete schema definition for call processing data packets'
+---
+
+The `CallPacket` schema represents the complete data structure returned after processing an emergency call, including both NLP analysis and audio processing results.
+
+## Schema definition
+
+<ResponseField name="call_id" type="string" required>
+  Unique identifier for the emergency call
+</ResponseField>
+
+<ResponseField name="nlp" type="object" required>
+  Natural language processing results from the call transcript
+  
+  <Expandable title="properties">
+    <ResponseField name="transcript" type="string" required>
+      Full text transcription of the emergency call
+    </ResponseField>
+    
+    <ResponseField name="intent" type="string">
+      Detected intent or purpose of the call (e.g., "medical emergency", "fire", "police assistance")
+    </ResponseField>
+    
+    <ResponseField name="summary" type="string">
+      AI-generated summary of the call content
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="audio" type="object" required>
+  Audio analysis results including distress detection and hazard identification
+  
+  <Expandable title="properties">
+    <ResponseField name="distress_score" type="number" default="0.0">
+      Numerical score indicating the level of distress detected in the caller's voice (0.0 = no distress, higher values indicate greater distress)
+    </ResponseField>
+    
+    <ResponseField name="hazards" type="string[]" default="[]">
+      List of potential hazards detected from audio analysis (e.g., gunshots, glass breaking, alarms)
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Example
+
+```json
+{
+  "call_id": "call_abc123xyz",
+  "nlp": {
+    "transcript": "There's a fire in my kitchen, I need help immediately!",
+    "intent": "fire emergency",
+    "summary": "Caller reports active kitchen fire and requests immediate assistance"
+  },
+  "audio": {
+    "distress_score": 8.5,
+    "hazards": ["smoke alarm", "elevated voice"]
+  }
+}
+```
+
+## Related schemas
+
+- [Queue Item](/api/schemas/queue) - Used for prioritizing calls based on CallPacket data
+- [Telephony Webhooks](/api/schemas/telephony) - Incoming call webhook data

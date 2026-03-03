@@ -1,0 +1,373 @@
+---
+title: 'Calls'
+description: 'Call history and detail endpoints'
+---
+
+## List Calls
+
+<ParamField path="/api/v1/calls" type="GET">
+  Retrieve recent call records sorted by ranking
+</ParamField>
+
+### Endpoint
+
+```
+GET /api/v1/calls
+```
+
+### Description
+
+Returns a list of recent calls (up to 100 most recent) sorted by risk ranking. This provides a historical view of all processed calls with complete analysis data.
+
+### Request
+
+No parameters required.
+
+#### cURL Example
+
+```bash
+curl http://localhost:8000/api/v1/calls
+```
+
+### Response
+
+Returns an array of call records.
+
+<ResponseField name="call_id" type="string" required>
+  Unique call identifier
+</ResponseField>
+
+<ResponseField name="call_control_id" type="string" required>
+  Telnyx call control ID
+</ResponseField>
+
+<ResponseField name="from_masked" type="string" required>
+  Masked caller phone number (e.g., `"•••1234"`)
+</ResponseField>
+
+<ResponseField name="to" type="string" required>
+  Emergency number that was called
+</ResponseField>
+
+<ResponseField name="duration_seconds" type="number">
+  Call duration in seconds
+</ResponseField>
+
+<ResponseField name="audio" type="object" required>
+  Audio analysis data
+  
+  <ResponseField name="audio.sample_rate" type="number" required>
+    Audio sample rate (typically 8000 Hz)
+  </ResponseField>
+  
+  <ResponseField name="audio.voiced_seconds" type="number" required>
+    Seconds of detected voice activity
+  </ResponseField>
+  
+  <ResponseField name="audio.distress_score" type="number" required>
+    Average distress score from audio analysis (0.0 to 1.0)
+  </ResponseField>
+  
+  <ResponseField name="audio.distress_max" type="number" required>
+    Maximum distress score during call
+  </ResponseField>
+  
+  <ResponseField name="audio.distress_bucket" type="string" required>
+    Categorical distress level: `CALM`, `ELEVATED`, or `HIGH_RISK`
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="nlp" type="object" required>
+  Natural language processing results
+  
+  <ResponseField name="nlp.transcript" type="string">
+    Full call transcript
+  </ResponseField>
+  
+  <ResponseField name="nlp.emotion" type="object">
+    Emotional analysis
+    
+    <ResponseField name="nlp.emotion.label" type="string">
+      Emotion label (e.g., `"DISTRESSED"`, `"CALM"`, `"WORRIED"`)
+    </ResponseField>
+    
+    <ResponseField name="nlp.emotion.intensity" type="number">
+      Emotion intensity (0.0 to 1.0)
+    </ResponseField>
+    
+    <ResponseField name="nlp.emotion.sentiment" type="string">
+      Sentiment: `positive`, `neutral`, or `negative`
+    </ResponseField>
+  </ResponseField>
+  
+  <ResponseField name="nlp.category" type="string">
+    Service category: `EMS`, `FIRE`, `POLICE`, or `OTHER`
+  </ResponseField>
+  
+  <ResponseField name="nlp.category_confidence" type="number">
+    Confidence score for category classification
+  </ResponseField>
+  
+  <ResponseField name="nlp.tags" type="array">
+    Array of semantic tags extracted from transcript
+  </ResponseField>
+  
+  <ResponseField name="nlp.summary" type="string">
+    AI-generated summary of the call
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="risk" type="object" required>
+  Risk assessment
+  
+  <ResponseField name="risk.level" type="string" required>
+    Risk level: `CRITICAL`, `ELEVATED`, `NORMAL`, or `LOW`
+  </ResponseField>
+  
+  <ResponseField name="risk.score" type="number" required>
+    Numeric risk score (0.0 to 1.0)
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="routing" type="object" required>
+  Routing recommendations
+  
+  <ResponseField name="routing.priority" type="string" required>
+    Priority level (same as risk.level)
+  </ResponseField>
+  
+  <ResponseField name="routing.recommended_unit" type="string" required>
+    Recommended emergency service unit
+  </ResponseField>
+  
+  <ResponseField name="routing.recommended_tags" type="array" required>
+    Tags for routing decisions
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="ranking" type="object" required>
+  Ranking information for queue sorting
+  
+  <ResponseField name="ranking.weight" type="number" required>
+    Combined weight for sorting
+  </ResponseField>
+  
+  <ResponseField name="ranking.score" type="number" required>
+    Ranking score
+  </ResponseField>
+  
+  <ResponseField name="ranking.created_at" type="string" required>
+    ISO 8601 timestamp when call ended
+  </ResponseField>
+</ResponseField>
+
+#### Success Response (200 OK)
+
+```json
+[
+  {
+    "call_id": "abc123-def456-ghi789",
+    "call_control_id": "v3:xyz789-abc123",
+    "from_masked": "•••1234",
+    "to": "+15555559911",
+    "duration_seconds": 135,
+    "audio": {
+      "sample_rate": 8000,
+      "voiced_seconds": 87.3,
+      "distress_score": 0.72,
+      "distress_max": 0.89,
+      "distress_bucket": "HIGH_RISK"
+    },
+    "nlp": {
+      "transcript": "Help! There's a fire in the kitchen. Smoke is everywhere!",
+      "emotion": {
+        "label": "DISTRESSED",
+        "intensity": 0.85,
+        "sentiment": "negative"
+      },
+      "category": "FIRE",
+      "category_confidence": 0.95,
+      "tags": ["FIRE", "SMOKE"],
+      "summary": "Caller reports active fire in kitchen with heavy smoke"
+    },
+    "risk": {
+      "level": "CRITICAL",
+      "score": 0.89
+    },
+    "routing": {
+      "priority": "CRITICAL",
+      "recommended_unit": "FIRE",
+      "recommended_tags": ["FIRE", "SMOKE"]
+    },
+    "ranking": {
+      "weight": 103,
+      "score": 0.89,
+      "created_at": "2026-03-03T23:17:45Z"
+    }
+  }
+]
+```
+
+### Sorting Logic
+
+Calls are sorted by:
+1. Ranking weight (descending)
+2. Risk score (descending)
+3. Creation timestamp (descending - newest first)
+
+This prioritizes:
+- Highest-risk calls first
+- Most recent calls within same risk level
+
+### Implementation
+
+Location: `app/main.py:707-730`
+
+### Usage Notes
+
+- Returns up to 100 most recent calls (limit set by `InMemoryCallStore`)
+- In dev mode, uses in-memory storage (lost on restart)
+- In production, would use persistent database
+- Response includes `Cache-Control: no-store` header
+
+---
+
+## Get Call Details
+
+<ParamField path="/api/v1/calls/{call_id}" type="GET">
+  Retrieve complete details for a specific call
+</ParamField>
+
+### Endpoint
+
+```
+GET /api/v1/calls/{call_id}
+```
+
+### Path Parameters
+
+<ParamField path="call_id" type="string" required>
+  The call session ID to retrieve
+</ParamField>
+
+### Request
+
+#### cURL Example
+
+```bash
+curl http://localhost:8000/api/v1/calls/abc123-def456-ghi789
+```
+
+### Response
+
+<ResponseField name="id" type="string" required>
+  Call ID
+</ResponseField>
+
+<ResponseField name="status" type="string" required>
+  Current queue status (from queue item if exists)
+</ResponseField>
+
+<ResponseField name="caller" type="object" required>
+  Caller information
+  
+  <ResponseField name="caller.from_masked" type="string" required>
+    Masked phone number
+  </ResponseField>
+  
+  <ResponseField name="caller.to" type="string" required>
+    Called number
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="timing" type="object" required>
+  Call timing information
+  
+  <ResponseField name="timing.duration_seconds" type="number">
+    Call duration in seconds
+  </ResponseField>
+  
+  <ResponseField name="timing.created_at" type="string" required>
+    ISO 8601 timestamp when call ended
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="audio" type="object" required>
+  Audio analysis (same structure as in list response)
+</ResponseField>
+
+<ResponseField name="risk" type="object" required>
+  Risk assessment (same structure as in list response)
+</ResponseField>
+
+<ResponseField name="nlp" type="object" required>
+  NLP results (same structure as in list response)
+</ResponseField>
+
+<ResponseField name="routing" type="object" required>
+  Routing recommendations (same structure as in list response)
+</ResponseField>
+
+#### Success Response (200 OK)
+
+```json
+{
+  "id": "abc123-def456-ghi789",
+  "status": "IN_PROGRESS",
+  "caller": {
+    "from_masked": "•••1234",
+    "to": "+15555559911"
+  },
+  "timing": {
+    "duration_seconds": 135,
+    "created_at": "2026-03-03T23:17:45Z"
+  },
+  "audio": {
+    "sample_rate": 8000,
+    "voiced_seconds": 87.3,
+    "distress_score": 0.72,
+    "distress_max": 0.89,
+    "distress_bucket": "HIGH_RISK"
+  },
+  "risk": {
+    "level": "CRITICAL",
+    "score": 0.89
+  },
+  "nlp": {
+    "transcript": "Help! There's a fire in the kitchen. Smoke is everywhere!",
+    "emotion": {
+      "label": "DISTRESSED",
+      "intensity": 0.85,
+      "sentiment": "negative"
+    },
+    "category": "FIRE",
+    "category_confidence": 0.95,
+    "tags": ["FIRE", "SMOKE"],
+    "summary": "Caller reports active fire in kitchen with heavy smoke"
+  },
+  "routing": {
+    "priority": "CRITICAL",
+    "recommended_unit": "FIRE",
+    "recommended_tags": ["FIRE", "SMOKE"]
+  }
+}
+```
+
+#### Error Response (404 Not Found)
+
+```json
+{
+  "detail": "Call not found"
+}
+```
+
+### Implementation
+
+Location: `app/main.py:814-844`
+
+### Usage Notes
+
+- Searches through recent calls in memory
+- Merges call record data with queue status
+- Used by UI to display detailed call view
+- Returns 404 if call ID not found in recent calls

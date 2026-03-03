@@ -1,80 +1,295 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: 'Quickstart'
+description: 'Get DispatchAI running in under 10 minutes'
 ---
 
-## Get started in three steps
+Get your DispatchAI emergency triage system up and running quickly with this step-by-step guide.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+Before you begin, ensure you have:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+- Python 3.10 or higher installed
+- A [Telnyx](https://telnyx.com) account with:
+  - API key
+  - A phone number configured for Call Control
+- [ngrok](https://ngrok.com) account (free tier works) for public webhook URLs
+- Optional: [Deepgram](https://deepgram.com) API key for speech-to-text
+- Optional: [OpenAI](https://openai.com) API key for emotion classification
 
-### Step 2: Deploy your changes
+## Installation
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/oseni99/dispatchai.git
+    cd dispatchai
+    ```
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Create a virtual environment">
+    ```bash
+    python -m venv .venv
+    source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+    ```
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Install dependencies">
+    ```bash
+    pip install -U pip
+    pip install -r requirements.txt
+    ```
 
-### Step 3: Go live
+    This installs FastAPI, uvicorn, and other core dependencies from `requirements.txt`:
+    ```txt
+    fastapi>=0.95.0
+    uvicorn[standard]>=0.22.0
+    python-dotenv>=1.0.0
+    pydantic>=1.10.0
+    ```
+  </Step>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+  <Step title="Configure environment variables">
+    Copy the example environment file and edit it with your credentials:
 
-## Next steps
+    ```bash
+    cp .env.example .env
+    ```
 
-Now that you have your docs running, explore these key features:
+    Edit `.env` and add your API keys:
+
+    ```bash
+    # Required
+    TELNYX_API_KEY=your_telnyx_api_key
+    NGROK_AUTHTOKEN=your_ngrok_auth_token
+    PORT=8000
+
+    # Optional for enhanced features
+    DEEPGRAM_API_KEY=your_deepgram_api_key
+    OPENAI_API_KEY=your_openai_api_key
+    EMOTION_PROVIDER=heuristic  # or 'deepgram' or 'openai'
+    ```
+
+    <Warning>
+    Never commit your `.env` file to version control. It's already in `.gitignore`.
+    </Warning>
+  </Step>
+
+  <Step title="Start the development server">
+    DispatchAI includes a startup script that launches both the FastAPI server and ngrok tunnels:
+
+    ```bash
+    ./scripts/dev_start.sh
+    ```
+
+    This script:
+    - Starts uvicorn on the port specified in your `.env` file (default: 8000)
+    - Launches ngrok with two tunnels (HTTP for `/api` and WebSocket for `/ws`)
+    - Writes the public URLs to `ops/urls.txt`
+
+    You should see output like:
+    ```
+    INFO:     Uvicorn running on http://127.0.0.1:8000
+    INFO:     Application startup complete.
+    ```
+  </Step>
+
+  <Step title="Note your ngrok URLs">
+    After startup, check `ops/urls.txt` for your public URLs:
+
+    ```bash
+    cat ops/urls.txt
+    ```
+
+    You'll see something like:
+    ```
+    HTTP: https://abc123.ngrok.io
+    WS: wss://def456.ngrok.io
+    ```
+
+    <Note>
+    These URLs change every time you restart ngrok (unless you have a paid account with reserved domains).
+    </Note>
+  </Step>
+
+  <Step title="Configure Telnyx webhook">
+    In your [Telnyx portal](https://portal.telnyx.com):
+
+    1. Go to **Call Control Applications**
+    2. Select your application (or create one)
+    3. Set the **Webhook URL** to: `https://YOUR_HTTP_URL/api/v1/call/incoming`
+    4. Save the configuration
+
+    <Warning>
+    Update this webhook URL every time you restart ngrok in development.
+    </Warning>
+  </Step>
+
+  <Step title="Verify the setup">
+    Check that the health endpoint is responding:
+
+    ```bash
+    curl http://localhost:8000/health
+    ```
+
+    Expected response:
+    ```json
+    {"status": "ok"}
+    ```
+  </Step>
+</Steps>
+
+## Make Your First Call
+
+Now you're ready to test the system:
+
+<Steps>
+  <Step title="Call your Telnyx number">
+    From any phone, call the phone number you configured in Telnyx.
+  </Step>
+
+  <Step title="Listen to the greeting">
+    You'll hear: "This is Dispatch AI. I'm listening. Please describe your emergency."
+  </Step>
+
+  <Step title="Describe an emergency">
+    Speak a sample emergency scenario, for example:
+    - "Someone's having a heart attack!"
+    - "There's a fire in the building!"
+    - "I need help, someone broke into my house!"
+  </Step>
+
+  <Step title="Hang up to complete processing">
+    When you hang up, DispatchAI will:
+    - Transcribe the audio with Deepgram
+    - Analyze emotion and distress
+    - Classify the service type (EMS/FIRE/POLICE/OTHER)
+    - Generate a summary
+    - Calculate priority ranking
+    - Add to the dispatch queue
+  </Step>
+</Steps>
+
+## View the Results
+
+DispatchAI includes debug dashboards for development:
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Live Calls Dashboard" icon="phone" href="http://localhost:8000/debug/live_calls/">
+    Monitor active calls in real-time as they stream
+  </Card>
+  
+  <Card title="Queue Dashboard" icon="list" href="http://localhost:8000/debug/list_queue/">
+    View the prioritized dispatch queue
+  </Card>
 </CardGroup>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+### Using the API
+
+You can also query the API directly:
+
+```bash
+# Get the current queue
+curl http://localhost:8000/api/v1/queue
+
+# Get recent calls
+curl http://localhost:8000/api/v1/calls
+
+# Get active calls
+curl http://localhost:8000/api/v1/live_queue
+```
+
+Example queue response:
+```json
+[
+  {
+    "id": "call_abc123",
+    "risk_level": "CRITICAL",
+    "risk_score": 0.92,
+    "category": "EMS",
+    "tags": ["CARDIAC_ARREST", "UNCONSCIOUS"],
+    "emotion": "HIGHLY_DISTRESSED",
+    "summary": "Caller reporting unresponsive person, possible cardiac arrest",
+    "status": "OPEN",
+    "created_at": "2024-03-03T23:15:00Z",
+    "from_masked": "••5678",
+    "to": "+15551234567"
+  }
+]
+```
+
+## Understanding the Results
+
+Each processed call includes:
+
+- **Risk Level**: CRITICAL, ELEVATED, NORMAL, or LOW
+- **Risk Score**: Continuous 0-1 score based on distress + emotion
+- **Category**: EMS, FIRE, POLICE, or OTHER
+- **Semantic Tags**: Life-threatening indicators (CARDIAC_ARREST, ACTIVE_SHOOTER, etc.)
+- **Emotion**: CALM, TENSE, DISTRESSED, or HIGHLY_DISTRESSED
+- **Summary**: AI-generated description of the emergency
+
+See the [Core Concepts](/concepts/pipeline) documentation to understand how these values are computed.
+
+## Troubleshooting
+
+<Accordion title="Webhook not receiving calls">
+**Problem**: Telnyx isn't triggering the webhook when you call.
+
+**Solutions**:
+- Verify ngrok is running: `curl https://YOUR_HTTP_URL/health`
+- Check the webhook URL in Telnyx exactly matches: `https://YOUR_HTTP_URL/api/v1/call/incoming`
+- Look for errors in the uvicorn terminal output
+- Check Telnyx portal logs for webhook delivery failures
+</Accordion>
+
+<Accordion title="Audio not streaming">
+**Problem**: Call connects but no audio analysis happens.
+
+**Solutions**:
+- Verify `WS_PUBLIC_URL` in `.env` matches your ngrok WebSocket URL (starts with `wss://`)
+- Check that your Telnyx Call Control app is configured for audio streaming
+- Look for WebSocket errors in the uvicorn logs
+</Accordion>
+
+<Accordion title="No transcription">
+**Problem**: Audio processes but transcript is empty.
+
+**Solutions**:
+- Check that `DEEPGRAM_API_KEY` is set in `.env`
+- Verify your Deepgram account has credits
+- Ensure you spoke during the call (VAD requires voiced audio)
+- Check uvicorn logs for Deepgram API errors
+</Accordion>
+
+<Accordion title="Permission denied on dev_start.sh">
+**Problem**: Can't execute the startup script.
+
+**Solution**:
+```bash
+chmod +x scripts/dev_start.sh
+./scripts/dev_start.sh
+```
+</Accordion>
+
+## Next Steps
+
+Now that you have DispatchAI running, explore these topics:
+
+<CardGroup cols={2}>
+  <Card title="Architecture" icon="sitemap" href="/architecture">
+    Understand how the system works
+  </Card>
+  
+  <Card title="Configuration" icon="sliders" href="/guides/configuration">
+    Customize environment variables
+  </Card>
+  
+  <Card title="Agent System" icon="brain" href="/agents/overview">
+    Learn about the AI agents
+  </Card>
+  
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Explore the REST API
+  </Card>
+</CardGroup>
